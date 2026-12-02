@@ -68,6 +68,35 @@ export const LUGARES_DE_BANNER = {
     'formulario-fim': 'Novo mangá e edição, embaixo',
 };
 
+/** Lugares que nao existem mais no site (so ficam para os relatorios antigos): nao entram na escolha do Google. */
+const LUGARES_ANTIGOS = new Set(['atalho-1', 'atalho-2']);
+
+/** O formato de um lugar: os das laterais (esquerda e direita) sao verticais; os outros, horizontais. */
+export const formatoDoLugar = lugar => (/-(esquerda|direita)$/.test(lugar) ? 'vertical' : 'horizontal');
+
+/** Os lugares de hoje, na ordem da lista, para o Gerenciar: [{ id, nome, formato }]. */
+export const LUGARES_ATUAIS = Object.entries(LUGARES_DE_BANNER).filter(([id]) => !LUGARES_ANTIGOS.has(id))
+    .map(([id, nome]) => ({ id, nome, formato: formatoDoLugar(id) }));
+
+/** A conta do Google AdSense do site (doc 148). Nao e segredo: aparece no codigo de toda pagina com anuncio. */
+export const CLIENTE_DO_ADSENSE = 'ca-pub-2437851028446332';
+
+/**
+ * O que o Gerenciar manda para os anuncios do Google: os numeros dos blocos (um horizontal e um vertical, criados no
+ * AdSense) e os lugares que mostram o Google. Lugar que nao existe sai; bloco tem que ser so numeros (ou vazio).
+ */
+export function lerAnunciosDoGoogle(corpo) {
+    const blocos = {};
+    for (const formato of ['horizontal', 'vertical']) {
+        const valor = String(corpo?.blocos?.[formato] ?? '').trim();
+        if (valor && !/^\d{5,20}$/.test(valor)) throw new DadoInvalidoNoBanner(`O bloco ${formato} do AdSense precisa ser só o número dele (data-ad-slot)`);
+        blocos[formato] = valor;
+    }
+    const validos = new Set(LUGARES_ATUAIS.map(lugar => lugar.id));
+    const lugares = [...new Set(Array.isArray(corpo?.lugares) ? corpo.lugares : [])].filter(lugar => validos.has(lugar));
+    return { blocos, lugares };
+}
+
 /** As exibicoes que uma pagina manda de uma vez: [{ banner, posicao }], conferidas (no maximo 12, lugares conhecidos). */
 export function lerExibicoes(corpo) {
     const itens = Array.isArray(corpo?.itens) ? corpo.itens : [];
@@ -297,6 +326,16 @@ export function criarBanners(f) {
     const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const mesAnterior = mes => new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7);
 
+    /** A escolha de cada lugar (doc 148), guardada em configuracoes; sem nada salvo, todos mostram os banners proprios. */
+    async function anunciosDoGoogle(db) {
+        const { rows } = await db.query(`SELECT valor FROM configuracoes WHERE chave = 'anuncios_do_google'`);
+        try {
+            return lerAnunciosDoGoogle(rows[0] ? JSON.parse(rows[0].valor) : {});
+        } catch {
+            return lerAnunciosDoGoogle({});
+        }
+    }
+
     /** Banners que chegaram ao dia do termino: o peso vira 0 (deixam de aparecer). Roda antes de mostrar a lista. */
     async function encerrarVencidos(db) {
         await db.query(`UPDATE banners SET peso = 0 WHERE termina_em IS NOT NULL AND termina_em <= ${HOJE} AND peso > 0`);
@@ -518,7 +557,8 @@ export function criarBanners(f) {
                 WHERE dia >= date_trunc('month', ${HOJE})::date GROUP BY banner`),
         ]);
         const doMes = new Map(numeros.map(linha => [linha.banner, linha]));
-        return { banners: banners.map(banner => publico(banner, doMes.get(banner.id))), maximo: BANNERS_MAXIMOS, formatos: FORMATOS_DE_BANNER };
+        return { banners: banners.map(banner => publico(banner, doMes.get(banner.id))), maximo: BANNERS_MAXIMOS, formatos: FORMATOS_DE_BANNER,
+            lugares: LUGARES_ATUAIS, google: await anunciosDoGoogle(db) };
     }
 
     async function relatorioGeral(url) {
@@ -580,7 +620,12 @@ export function criarBanners(f) {
                         (extract(epoch FROM i.atualizada_em) * 1000)::bigint AS v
                     FROM banners b JOIN imagens_de_banner i ON i.banner = b.id
                     WHERE NOT b.pausado AND b.peso > 0 AND (b.termina_em IS NULL OR b.termina_em > ${HOJE}) ORDER BY b.id, i.formato`);
-                const resposta = json(200, { banners: rows.map(banner => ({ id: banner.id, empresa: banner.empresa, texto: banner.texto, formato: banner.formato,
+                // e os lugares que mostram o Google em vez deles (doc 148): so os que tem o bloco do formato
+                const google = await anunciosDoGoogle(await banco());
+                const lugaresDoGoogle = google.lugares.filter(lugar => google.blocos[formatoDoLugar(lugar)]);
+                const resposta = json(200, {
+                    google: { cliente: CLIENTE_DO_ADSENSE, blocos: google.blocos, lugares: lugaresDoGoogle },
+                    banners: rows.map(banner => ({ id: banner.id, empresa: banner.empresa, texto: banner.texto, formato: banner.formato,
                     peso: banner.peso, largura: banner.largura, altura: banner.altura, temLink: banner.tem_link,
                     imagem: banner.url || `/api/banners/${encodeURIComponent(banner.id)}/imagem?formato=${banner.formato}&v=${banner.v}` })) });
                 // a CDN guarda um minuto e, passado esse tempo, ainda entrega a guardada enquanto busca a nova (doc 131)
@@ -646,6 +691,13 @@ export function criarBanners(f) {
             if (!id && metodo === 'GET') return f.semCache(json(200, await lista()));
             if (!id && metodo === 'POST') return json(201, await salvar(request));
             if (id === 'relatorio' && !acao && metodo === 'GET') return f.semCache(json(200, await relatorioGeral(url)));
+            // os lugares que mostram o Google e os numeros dos blocos do AdSense (doc 148)
+            if (id === 'google' && !acao && metodo === 'PUT') {
+                const google = lerAnunciosDoGoogle(await f.lerCorpo(request));
+                await db.query(`INSERT INTO configuracoes (chave, valor) VALUES ('anuncios_do_google', $1)
+                    ON CONFLICT (chave) DO UPDATE SET valor = $1`, [JSON.stringify(google)]);
+                return json(200, google);
+            }
             if (id === 'planilha' && !acao && metodo === 'GET') return planilha(url);
             if (id && !acao && metodo === 'PUT') return json(200, await salvar(request, id));
             if (id && !acao && metodo === 'DELETE') {

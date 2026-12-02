@@ -353,6 +353,7 @@ em camadas. A ideia era um programa de computador, com telas próprias.
 - **Índices no banco.** As buscas por título, nick e texto de post, as imagens e as métricas dos banners passam a ir direto ao que procuram, sem ler a tabela inteira. Detalhes em [Índices no banco](145-indices-no-banco.md).
 - **Status na página do mangá.** O status muda na própria página de informações, como a nota, sem abrir a edição geral. Detalhes em [Trocar o status na página do mangá](146-status-na-pagina-do-manga.md).
 - **Status ao marcar capítulo lido.** A tela de marcar capítulo lido (extensão e atalho) também troca o status, junto com o capítulo. Detalhes em [Trocar o status ao marcar um capítulo lido](147-status-ao-marcar-capitulo-lido.md).
+- **Anúncios do Google.** Cada local de anúncio pode mostrar os banners próprios ou os anúncios do Google AdSense, escolhido no Gerenciar > Banners; script do AdSense, `ads.txt` e CSP liberado. Detalhes em [Anúncios do Google (AdSense) nos locais de anúncio](148-anuncios-do-google.md).
 
 ## O que foi removido ou abandonado
 

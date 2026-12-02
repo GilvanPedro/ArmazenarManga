@@ -1,7 +1,7 @@
 // Testes dos banners de anuncio: o cadastro (empresa, link, imagens horizontal e vertical) e os relatorios.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { otimizarImagemDoBanner, TAMANHO_SERVIDO_DO_BANNER, celulaDoCsv, diasDoMes, idDaEmpresa, lerMesDoRelatorio, montarRelatorio, problemaNasMedidas, taxaDeCliques, tipoDaImagemDoBanner,
+import { LUGARES_ATUAIS, formatoDoLugar, lerAnunciosDoGoogle, otimizarImagemDoBanner, TAMANHO_SERVIDO_DO_BANNER, celulaDoCsv, diasDoMes, idDaEmpresa, lerMesDoRelatorio, montarRelatorio, problemaNasMedidas, taxaDeCliques, tipoDaImagemDoBanner,
     validarDadosDoBanner, validarLinkDeBanner } from '../api/_banners.js';
 
 test('o id vem do nome da empresa, sem acento, e ganha numero se ja existir', () => {
@@ -128,4 +128,14 @@ test('imagem de banner grande e diminuida e vira WebP; a pequena fica como esta 
     const resultado = await otimizarImagemDoBanner(pequena, 'image/webp', 'vertical');
     assert.ok(resultado.bytes.length <= pequena.length);
     assert.equal((await sharp(resultado.bytes).metadata()).width, 160);
+});
+
+test('locais de anuncio do Google (doc 148): so lugares de hoje, blocos so com numeros', () => {
+    assert.deepEqual(lerAnunciosDoGoogle({}), { blocos: { horizontal: '', vertical: '' }, lugares: [] });
+    const lido = lerAnunciosDoGoogle({ blocos: { horizontal: ' 1234567890 ', vertical: '' }, lugares: ['manga-meio', 'manga-meio', 'nao-existe', 'atalho-1', 'loja-esquerda'] });
+    assert.deepEqual(lido, { blocos: { horizontal: '1234567890', vertical: '' }, lugares: ['manga-meio', 'loja-esquerda'] });
+    assert.throws(() => lerAnunciosDoGoogle({ blocos: { vertical: '<script>' } }), /só o número/);
+    assert.equal(formatoDoLugar('comunidade-direita'), 'vertical');
+    assert.equal(formatoDoLugar('biblioteca-fim'), 'horizontal');
+    assert.ok(LUGARES_ATUAIS.length > 10 && !LUGARES_ATUAIS.some(lugar => lugar.id === 'atalho-1'));
 });

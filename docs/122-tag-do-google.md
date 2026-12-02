@@ -49,3 +49,5 @@ política de privacidade ou num aviso de cookies). Ainda não há esse aviso no 
 No navegador, com a mesma política de segurança do Vercel, sem conta e com conta: o script do Google carregou, a tag
 registrou o `config` do `AW-18466219735`, os envios ao Google saíram, trocar para a Comunidade e para a Loja mandou uma
 visualização de página de cada uma, e nada foi barrado pela política nem deu erro. Os testes passam.
+
+> O AdSense também entrou no site, com o domínio liberado no Content-Security-Policy: [148 · Anúncios do Google](148-anuncios-do-google.md).

@@ -2701,6 +2701,11 @@ circle.fatia { stroke-width: 30; }
 .area-do-grafico .eixo.forte { fill: var(--texto); font-weight: 700; }
 .lancamentos-das-financas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
 .caixa-de-lancamentos { padding: 14px 16px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--superficie); }
+.locais-de-anuncio { display: grid; gap: 12px; margin-bottom: 16px; }
+.blocos-do-adsense { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.aviso-dos-locais:empty { display: none; }
+.locais-de-anuncio th[scope=row], .locais-de-anuncio thead th:first-child { text-align: left; }
+.aviso-dos-locais { color: var(--aviso, #b45309); }
 .caixa-de-lancamentos > .subtitulo { margin: 4px 0 0; font-size: 13.5px; }
 .lista-de-lancamentos { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
 .lancamento { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 10px 0; border-top: 1px solid var(--borda); }
@@ -3741,6 +3746,11 @@ input[type=file].escolher-arquivo::file-selector-button:hover { background: var(
 .horizontal .banner-de-anuncio img { width: auto; max-width: 100%; max-height: 200px; }
 a.banner-de-anuncio { transition: transform .15s, box-shadow .15s; }
 a.banner-de-anuncio:hover { transform: translateY(-2px); }
+/* anuncios do Google AdSense (doc 148): o bloco ocupa a largura do lugar; o vertical, a altura da tela (ate 600 px).
+   Sem anuncio para mostrar (o AdSense marca "unfilled"), o lugar some em vez de deixar um buraco */
+.anuncio-do-google { display: block; width: 100%; }
+.anuncio-do-google.vertical { height: min(600px, calc(100vh - 120px)); }
+.anuncio-do-google[data-ad-status="unfilled"] { display: none !important; }
 .selo-de-anuncio { position: absolute; top: 6px; right: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 10.5px; font-weight: 600; letter-spacing: .03em; pointer-events: none; }
 /* o banner padrao: um convite para anunciar, que abre o e-mail */
 .banner-padrao { display: flex; align-items: center; gap: 16px; padding: 16px 22px; border: 1.5px dashed color-mix(in srgb, var(--destaque) 55%, var(--borda)); border-radius: 12px;

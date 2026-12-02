@@ -609,7 +609,7 @@ function recarregarAba() {
 // o tamanho de cada imagem de banner e o que vai num envio so (doc 125; o Vercel recusa acima de 4,5 MB)
 const TAMANHO_MAXIMO_DO_BANNER = 4 * 1024 * 1024;
 const ENVIO_MAXIMO_DE_BANNER = 4 * 1024 * 1024;
-const banners = {lista: null, buscadoEm: 0, buscando: null, semCache: false, trilhos: null, pendentes: [], envio: null};
+const banners = {lista: null, google: null, buscadoEm: 0, buscando: null, semCache: false, trilhos: null, pendentes: [], envio: null};
 
 /** O e-mail para quem quer anunciar (montado em partes, para nao ficar inteiro no codigo para robos de spam). */
 const EMAIL_PARA_ANUNCIAR = ['gilvanpedro2006', 'gmail.com'].join('@');
@@ -618,8 +618,11 @@ async function bannersNoAr() {
     if (banners.lista && Date.now() - banners.buscadoEm < 120_000) return banners.lista;
     // depois de mexer num banner, um endereco novo passa por cima do cache do navegador e da CDN
     banners.buscando ??= fetch('/api/banners/no-ar' + (banners.semCache ? '?agora=' + Date.now() : ''), banners.semCache ? {cache: 'no-store'} : {}).then(resposta => resposta.ok ? resposta.json() : {banners: []})
-        .then(dados => dados.banners || []).catch(() => []);
-    banners.lista = await banners.buscando;
+        .then(dados => dados).catch(() => ({}));
+    const dados = await banners.buscando;
+    banners.lista = dados.banners || [];
+    // os lugares que mostram o Google (doc 148): { cliente, blocos: { horizontal, vertical }, lugares: [...] }
+    banners.google = dados.google || null;
     banners.buscando = null;
     banners.buscadoEm = Date.now();
     banners.semCache = false;
@@ -660,6 +663,25 @@ function bannerPadrao(formato) {
         h('span', {class: 'botao-do-banner-padrao'}, 'Fale comigo'));
 }
 
+/**
+ * Um anuncio do Google AdSense no lugar (doc 148). O script do AdSense vem no <head> (index.html); cada lugar ganha o
+ * seu bloco (<ins>), do formato dele, e pede o anuncio quando ja esta na tela e tem largura. Se o Google nao tiver
+ * anuncio para mostrar, o lugar fica vazio (o AdSense marca data-ad-status="unfilled" e o CSS esconde).
+ */
+function anuncioDoGoogle(lugar, google) {
+    const vertical = lugar.dataset.formato === 'vertical';
+    const bloco = h('ins', {class: 'adsbygoogle anuncio-do-google ' + lugar.dataset.formato, 'data-ad-client': google.cliente,
+        'data-ad-slot': google.blocos[lugar.dataset.formato], 'data-ad-format': vertical ? 'vertical' : 'auto',
+        'data-full-width-responsive': vertical ? 'false' : 'true'});
+    lugar.dataset.google = '1';
+    lugar.replaceChildren(bloco);
+    try {
+        (window.adsbygoogle = window.adsbygoogle || []).push({});
+    } catch {
+        // sem o script (bloqueador de anuncios): o lugar so fica vazio
+    }
+}
+
 function contarExibicao(banner, posicao) {
     banners.pendentes.push({banner, posicao});
     clearTimeout(banners.envio);
@@ -694,10 +716,17 @@ async function arrumarBanners() {
     if (!vazios.length) return;
     vazios.forEach(lugar => lugar.dataset.pronto = '1');
     const lista = await bannersNoAr();
+    const google = banners.google;
     const usados = new Set([...app.querySelectorAll('.lugar-de-banner[data-banner]')].map(lugar => lugar.dataset.banner));
     for (const lugar of vazios) {
         if (!lugar.isConnected) continue;
         const formato = lugar.dataset.formato;
+        if (google?.lugares?.includes(lugar.dataset.posicao) && google.blocos?.[formato]) {
+            // o anuncio do Google ja pedido continua (trocar de pagina nao pede outro)
+            if (!lugar.dataset.google) anuncioDoGoogle(lugar, google);
+            continue;
+        }
+        delete lugar.dataset.google;
         const banner = sortearBanner(lista, formato, usados);
         if (!banner) {
             lugar.replaceChildren(bannerPadrao(formato));
@@ -5840,10 +5869,76 @@ async function bannersNoGerenciamento(conteudo, vez, mes) {
                         h('td', null, item.formato === 'ambos' ? 'Horizontal + vertical' : item.formato === 'vertical' ? 'Vertical' : item.formato === 'horizontal' ? 'Horizontal' : '—'),
                         h('td', null, numeroInteiro(item.exibicoes)), h('td', null, numeroInteiro(item.cliques)),
                         h('td', null, taxaEmTexto(item.taxa)), h('td', null, item.parte.toLocaleString('pt-BR') + '%'))))))),
+        locaisDeAnuncio(lista, recarregar),
         h('section', {class: 'caixa-de-lancamentos'},
             h('h3', null, 'Banners cadastrados (' + lista.banners.length + ')'),
             lista.banners.length === 0 ? h('p', {class: 'subtitulo'}, 'Nenhum banner ainda. Clique em "+ Banner" para cadastrar o primeiro.')
                 : h('div', {class: 'lista-de-banners'}, ...lista.banners.map(cartaoDoBanner))));
+}
+
+/**
+ * Os locais de anuncio do site (doc 148): em cada um, o dono escolhe se aparecem os banners dele (os cadastrados aqui,
+ * ou o "Anuncie aqui") ou os anuncios do Google AdSense. O Google precisa do numero do bloco do formato do local
+ * (um horizontal e um vertical, criados no AdSense); sem ele, o local continua com os banners proprios.
+ */
+function locaisDeAnuncio(lista, aoSalvar) {
+    const google = lista.google || {blocos: {}, lugares: []};
+    const campoDoBloco = formato => h('input', {type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'ex.: 1234567890',
+        value: google.blocos[formato] || '', 'aria-label': 'Número do bloco ' + formato + ' do AdSense'});
+    const blocos = {horizontal: campoDoBloco('horizontal'), vertical: campoDoBloco('vertical')};
+    const escolhas = new Map();
+    const aviso = h('small', {class: 'aviso-dos-locais'});
+    const conferir = () => {
+        const semBloco = [...escolhas].filter(([lugar, escolha]) => escolha.value === 'google' && !blocos[lugar.formato].value.trim());
+        aviso.textContent = semBloco.length
+            ? semBloco.length + (semBloco.length === 1 ? ' local escolhido' : ' locais escolhidos') + ' para o Google ainda sem o número do bloco '
+                + [...new Set(semBloco.map(([lugar]) => lugar.formato))].join(' e ') + ': até você preencher, eles mostram os seus banners.'
+            : '';
+    };
+    const linhas = lista.lugares.map(lugar => {
+        const escolha = seletor([{valor: 'proprio', descricao: 'Meus banners'}, {valor: 'google', descricao: 'Google'}],
+            google.lugares.includes(lugar.id) ? 'google' : 'proprio');
+        escolha.setAttribute('aria-label', 'Anúncio em ' + lugar.nome);
+        escolha.addEventListener('change', conferir);
+        escolhas.set(lugar, escolha);
+        return h('tr', null, h('th', {scope: 'row'}, lugar.nome), h('td', null, lugar.formato === 'vertical' ? 'Vertical' : 'Horizontal'), h('td', null, escolha));
+    });
+    Object.values(blocos).forEach(campo => campo.addEventListener('input', conferir));
+    conferir();
+    const todos = valor => () => {
+        for (const escolha of escolhas.values()) escolha.value = valor;
+        conferir();
+    };
+    const salvar = h('button', {type: 'button', class: 'botao pequeno primario', onclick: async () => {
+        salvar.disabled = true;
+        try {
+            await chamar('PUT', '/api/banners/google', {
+                blocos: {horizontal: blocos.horizontal.value.trim(), vertical: blocos.vertical.value.trim()},
+                lugares: [...escolhas].filter(([, escolha]) => escolha.value === 'google').map(([lugar]) => lugar.id),
+            });
+            avisar('Locais de anúncio salvos');
+            aoSalvar();
+        } catch (e) {
+            avisar(e.message, true);
+            salvar.disabled = false;
+        }
+    }}, 'Salvar locais');
+    return h('section', {class: 'caixa-de-lancamentos locais-de-anuncio'},
+        h('h3', null, 'Locais de anúncio'),
+        h('p', {class: 'subtitulo'}, 'Escolha o que aparece em cada local do site: os seus banners (os cadastrados aqui embaixo, ou o “Anuncie aqui”) '
+            + 'ou os anúncios do Google AdSense. Para o Google, crie no AdSense (Anúncios > Por bloco de anúncios) um bloco de display horizontal e um vertical '
+            + 'e cole aqui o número de cada um (o data-ad-slot).'),
+        h('div', {class: 'blocos-do-adsense'},
+            h('label', {class: 'campo'}, h('span', null, 'Bloco horizontal do AdSense'), blocos.horizontal),
+            h('label', {class: 'campo'}, h('span', null, 'Bloco vertical do AdSense'), blocos.vertical)),
+        h('div', {class: 'acoes-do-lancamento'},
+            h('button', {type: 'button', class: 'botao pequeno', onclick: todos('google')}, 'Todos no Google'),
+            h('button', {type: 'button', class: 'botao pequeno', onclick: todos('proprio')}, 'Todos com meus banners')),
+        h('div', {class: 'rolagem-da-tabela'}, h('table', {class: 'tabela-dos-banners'},
+            h('thead', null, h('tr', null, ...['Local', 'Formato', 'Anúncio'].map(texto => h('th', {scope: 'col'}, texto)))),
+            h('tbody', null, ...linhas))),
+        aviso,
+        h('div', {class: 'acoes-do-lancamento'}, salvar));
 }
 
 /**
