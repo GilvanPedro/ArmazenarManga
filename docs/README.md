@@ -152,6 +152,7 @@ Cada documento trata de um assunto. Leia na ordem se estiver conhecendo o projet
 | [146 · Trocar o status na página do mangá](146-status-na-pagina-do-manga.md) | Seletor de status ao lado da nota, sem abrir a edição geral |
 | [147 · Trocar o status ao marcar um capítulo lido](147-status-ao-marcar-capitulo-lido.md) | Campo de status na tela de marcar capítulo lido (extensão e atalho) |
 | [148 · Anúncios do Google (AdSense)](148-anuncios-do-google.md) | Cada local de anúncio escolhe entre os banners próprios e o Google, no Gerenciar |
+| [149 · Lançamentos de outros dias da semana](149-lancamentos-de-outros-dias.md) | Abas dos dias na aba "Lançam hoje", abrindo sempre no dia de hoje |
 
 O arquivo [Ideia_Principal.md](Ideia_Principal.md) é o planejamento original, escrito antes do código. Ele foi
 mantido como estava; o [histórico](11-historico.md) mostra o que mudou em relação a ele.

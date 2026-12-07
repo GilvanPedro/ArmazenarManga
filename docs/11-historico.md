@@ -354,6 +354,7 @@ em camadas. A ideia era um programa de computador, com telas próprias.
 - **Status na página do mangá.** O status muda na própria página de informações, como a nota, sem abrir a edição geral. Detalhes em [Trocar o status na página do mangá](146-status-na-pagina-do-manga.md).
 - **Status ao marcar capítulo lido.** A tela de marcar capítulo lido (extensão e atalho) também troca o status, junto com o capítulo. Detalhes em [Trocar o status ao marcar um capítulo lido](147-status-ao-marcar-capitulo-lido.md).
 - **Anúncios do Google.** Cada local de anúncio pode mostrar os banners próprios ou os anúncios do Google AdSense, escolhido no Gerenciar > Banners; script do AdSense, `ads.txt` e CSP liberado. Detalhes em [Anúncios do Google (AdSense) nos locais de anúncio](148-anuncios-do-google.md).
+- **Lançamentos de outros dias.** A aba "Lançam hoje" ganhou abas com os dias da semana; abre sempre no dia de hoje. Detalhes em [Lançamentos de outros dias da semana](149-lancamentos-de-outros-dias.md).
 
 ## O que foi removido ou abandonado
 

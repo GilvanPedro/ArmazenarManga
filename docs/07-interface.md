@@ -118,3 +118,5 @@ lido. Aceita `48,5` ou `48.5`. O + vai para o próximo inteiro.
   leitores de tela. Os botões têm nome mesmo quando mostram só um símbolo.
 
 > A logo mudou: um livro aberto em V com uma página virando, no laranja de sempre. Veja [doc 142](142-logo-nova.md).
+
+> A aba "Lançam hoje" tem abas com os dias da semana para ver os lançamentos de outro dia: [149 · Lançamentos de outros dias da semana](149-lancamentos-de-outros-dias.md).

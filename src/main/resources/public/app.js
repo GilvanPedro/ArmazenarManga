@@ -882,30 +882,51 @@ new MutationObserver(() => {
 }).observe(app, {childList: true, subtree: true});
 window.addEventListener('resize', agendarBanners);
 
-function telaHoje() {
+/**
+ * Aba dos lancamentos (doc 149): abre no dia de hoje, com uma linha de abas dos dias da semana para ver os mangas que
+ * lancam em outro dia. Hoje sai quem ja teve o capitulo marcado depois da meia-noite; nos outros dias aparecem todos
+ * os que estao sendo lidos e lancam naquele dia. dia: o da aba escolhida (#/hoje/QUARTA); sem ele, o de hoje.
+ */
+function telaHoje(diaPedido) {
     const lista = h('div', {class: 'grade'});
     const hoje = diaDeHoje();
-    document.title = 'Lançam hoje · Viracap';
+    const dia = estado.dias.some(d => d.valor === diaPedido) ? diaPedido : hoje;
+    const ehHoje = dia === hoje;
+    document.title = (ehHoje ? 'Lançam hoje' : 'Lançam ' + descricaoDia(dia).toLowerCase()) + ' · Viracap';
+    // vendo outro dia, a aba "Lancam hoje" continua marcada, mas o clique nela volta para hoje (em vez de so
+    // recarregar o dia aberto, como faz quando ja se esta nela)
+    const principais = abas(ehHoje ? 'hoje' : 'outro-dia');
+    if (!ehHoje) principais.querySelector('a[href="#/hoje"]')?.setAttribute('aria-current', 'page');
+    const diasDaSemana = rolagemDasAbas(h('nav', {class: 'abas abas-dos-dias', 'aria-label': 'Dias da semana'},
+        estado.dias.map(d => h('a', {
+            class: 'aba' + (d.valor === hoje ? ' aba-de-hoje' : ''),
+            href: d.valor === hoje ? '#/hoje' : '#/hoje/' + d.valor,
+            'aria-current': d.valor === dia ? 'page' : null,
+            title: d.valor === hoje ? 'Hoje, ' + d.descricao.toLowerCase() : d.descricao,
+        }, d.descricao.replace('-feira', ''), d.valor === hoje ? h('span', {class: 'selo-de-hoje'}, 'hoje') : null))));
     app.replaceChildren(
-        abas('hoje'),
-        h('p', {class: 'subtitulo'}, descricaoDia(hoje), ' · mangás que você está lendo e que lançam capítulo hoje. Ao marcar o capítulo novo, ele sai daqui.'),
+        principais,
+        diasDaSemana,
+        h('p', {class: 'subtitulo'}, descricaoDia(dia), ehHoje
+            ? ' · mangás que você está lendo e que lançam capítulo hoje. Ao marcar o capítulo novo, ele sai daqui.'
+            : ' · mangás que você está lendo e que lançam capítulo nesse dia.'),
         lista,
         lugarDeBanner('hoje-fim', 'horizontal', 'no-fim'));
     estado.recarregar = () => {
         lista.classList.add('recarregando');
-        carregarHoje(lista, hoje);
+        carregarHoje(lista, dia, ehHoje);
     };
-    carregarHoje(lista, hoje);
+    carregarHoje(lista, dia, ehHoje);
 }
 
-async function carregarHoje(lista, hoje) {
+async function carregarHoje(lista, dia, ehHoje) {
     const vez = ++estado.render;
     let mangas;
     try {
-        // a meia-noite de hoje no relogio deste aparelho: quem ja teve capitulo marcado depois disso sai da lista
+        // hoje: a meia-noite no relogio deste aparelho; quem ja teve capitulo marcado depois disso sai da lista
         const meiaNoite = new Date();
         meiaNoite.setHours(0, 0, 0, 0);
-        mangas = await chamar('GET', '/api/mangas/lancamentos?dia=' + hoje + '&desde=' + encodeURIComponent(meiaNoite.toISOString()));
+        mangas = await chamar('GET', '/api/mangas/lancamentos?dia=' + dia + (ehHoje ? '&desde=' + encodeURIComponent(meiaNoite.toISOString()) : ''));
     } catch (e) {
         if (vez === estado.render) lista.replaceChildren(vazio('Algo deu errado', e.message));
         return;
@@ -914,9 +935,12 @@ async function carregarHoje(lista, hoje) {
     lista.classList.remove('recarregando');
     if (mangas.length === 0) {
         lista.className = '';
-        lista.replaceChildren(vazio('Nenhum lançamento para ler hoje',
-            'Aqui aparecem os mangás com status Lendo que lançam capítulo hoje e que você ainda não leu. '
-            + 'O dia de lançamento é escolhido na edição geral de cada um.'));
+        lista.replaceChildren(ehHoje
+            ? vazio('Nenhum lançamento para ler hoje',
+                'Aqui aparecem os mangás com status Lendo que lançam capítulo hoje e que você ainda não leu. '
+                + 'O dia de lançamento é escolhido na edição geral de cada um.')
+            : vazio('Nenhum lançamento em ' + descricaoDia(dia).toLowerCase(),
+                'Aqui aparecem os mangás com status Lendo que lançam capítulo nesse dia. O dia de lançamento é escolhido na edição geral de cada um.'));
         return;
     }
     lista.className = 'grade';
@@ -3169,7 +3193,7 @@ function rota() {
         estado.pagina = 1;
         return telaGrade();
     }
-    if (partes[0] === 'hoje') return telaHoje();
+    if (partes[0] === 'hoje') return telaHoje(partes[1]);
     if (partes[0] === 'descobrir') return telaDescobrir();
     if (partes[0] === 'atalho') return telaAtalho();
     if (partes[0] === 'loja') return telaLoja(partes.slice(1), consulta);

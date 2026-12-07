@@ -254,6 +254,10 @@ input::placeholder, textarea::placeholder { color: var(--texto-fraco); opacity: 
 .aba:hover { color: var(--texto); }
 .aba[aria-current=page] { color: var(--texto); border-bottom-color: var(--destaque); }
 .subtitulo { margin: 0 0 20px; color: var(--texto-fraco); }
+/* os dias da semana na aba dos lancamentos (doc 149): mais discretos que as abas principais, com o de hoje marcado */
+.abas-dos-dias { margin-top: -8px; margin-bottom: 14px; }
+.abas-dos-dias .aba { padding: 7px 12px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.selo-de-hoje { padding: 1px 6px; border-radius: 999px; background: var(--destaque); color: #fff; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
 select:disabled { opacity: .55; }
 
 .ferramentas {

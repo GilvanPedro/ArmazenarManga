@@ -176,6 +176,7 @@ A pasta [docs](docs/README.md) tem um documento para cada assunto:
 | [Trocar o status na página do mangá](docs/146-status-na-pagina-do-manga.md) | |
 | [Trocar o status ao marcar um capítulo lido](docs/147-status-ao-marcar-capitulo-lido.md) | |
 | [Anúncios do Google (AdSense) nos locais de anúncio](docs/148-anuncios-do-google.md) | |
+| [Lançamentos de outros dias da semana](docs/149-lancamentos-de-outros-dias.md) | |
 
 ## Testes
 
